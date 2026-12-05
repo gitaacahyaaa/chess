@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chess</title>
+    <style>
+        :root {
+            --light: #ffffff;
+            --dark: #f4b6c8;
+            --sel: #facc15;
+            --hint: rgba(22, 163, 74, .55);
+            --check: #ef4444;
+            --bg: #fff1f5;
+            --ink: #4a2b36;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: Georgia, "Times New Roman", serif;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.7rem;
+        }
+
+        #status {
+            font-size: 1.1rem;
+            min-height: 1.5em;
+        }
+
+        :root {
+            --size: min(92vw, 480px);
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: var(--size);
+            height: var(--size);
+            flex: none;
+            border: 4px solid #e48aa8;
+            border-radius: 4px;
+        }
+
+        .sq {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            min-height: 0;
+            font-size: calc(var(--size) / 11);
+            line-height: 1;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .sq.l {
+            background: var(--light);
+        }
+
+        .sq.d {
+            background: var(--dark);
+        }
+
+        .sq.last {
+            box-shadow: inset 0 0 0 100px rgba(250, 204, 21, .35);
+        }
+
+        .sq.sel {
+            box-shadow: inset 0 0 0 100px rgba(250, 204, 21, .7);
+        }
+
+        .sq.chk {
+            box-shadow: inset 0 0 0 100px rgba(239, 68, 68, .6);
+        }
+
+        .sq.hint::after {
+            content: "";
+            position: absolute;
+            width: 28%;
+            height: 28%;
+            border-radius: 50%;
+            background: var(--hint);
+        }
+
+        .sq.hint.cap::after {
+            width: 86%;
+            height: 86%;
+            background: none;
+            border: 4px solid var(--hint);
+        }
+
+        .w {
+            color: #fff;
+            text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000;
+        }
+
+        .b {
+            color: #111;
+        }
+
+        button {
+            padding: 8px 18px;
+            font: inherit;
+            color: #4a2b36;
+            background: #f9a8c9;
+            border: 0;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:focus-visible {
+            outline: 3px solid var(--ink);
+            outline-offset: 2px;
+        }
+
+        #modes {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button.mode {
+            background: #fbd5e2;
+            color: var(--ink);
+        }
+
+        button.mode.on {
+            background: #d9488a;
+            color: #fff;
+        }
+
+        p {
+            margin: 0;
+            font-size: .85rem;
+            opacity: .7;
+            text-align: center;
+            padding: 0 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Chess</h1>
+    <div id="status"></div>
+    <div id="board" role="grid" aria-label="Chess board"></div>
+    <div id="modes">
+        <button id="m-ai" class="mode">Vs computer</button>
+        <button id="m-pvp" class="mode">2 players</button>
+        <button id="restart">New game</button>
+    </div>
+    <p>Play White against the computer, or two players on one device.</p>
+
+    <script>
+        const GLYPH = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♞", P: "♟" };
+        const $ = id => document.getElementById(id);
+        const inb = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+        const opp = col => col === "w" ? "b" : "w";
+
+        function newState() {
+            const back = "RNBQKBNR", b = Array.from({ length: 8 }, () => Array(8).fill(null));
+            for (let c = 0; c < 8; c++) {
+                b[0][c] = "b" + back[c]; b[1][c] = "bP"; b[6][c] = "wP"; b[7][c] = "w" + back[c];
+            }
+            return { b, turn: "w", cast: { wK: 1, wQ: 1, bK: 1, bQ: 1 }, ep: null };
+        }
+        function clone(s) { return { b: s.b.map(r => r.slice()), turn: s.turn, cast: { ...s.cast }, ep: s.ep }; }
+
+        const KN = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+        const KG = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+        const ROOK = KG.slice(0, 4), BISH = KG.slice(4);
+
+        function attacked(b, r, c, by) {
+            const dir = by === "w" ? -1 : 1;
+            for (const dc of [-1, 1]) if (inb(r - dir, c + dc) && b[r - dir][c + dc] === by + "P") return true;
+            for (const [dr, dc] of KN) if (inb(r + dr, c + dc) && b[r + dr][c + dc] === by + "N") return true;
+            for (const [dr, dc] of KG) if (inb(r + dr, c + dc) && b[r + dr][c + dc] === by + "K") return true;
+            const ray = (dirs, types) => {
+                for (const [dr, dc] of dirs) {
+                    let y = r + dr, x = c + dc;
+                    while (inb(y, x)) {
+                        const p = b[y][x];
+                        if (p) { if (p[0] === by && types.includes(p[1])) return true; break; }
+                        y += dr; x += dc;
+                    }
+                }
+                return false;
+            };
+            return ray(ROOK, "RQ") || ray(BISH, "BQ");
+        }
+
+        function findKing(b, col) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (b[r][c] === col + "K") return [r, c];
+        }
+        function inCheck(s, col) { const [r, c] = findKing(s.b, col); return attacked(s.b, r, c, opp(col)); }
+
+        function pseudo(s, r, c) {
+            const b = s.b, p = b[r][c], col = p[0], t = p[1], out = [];
+            const add = (y, x, extra) => out.push({ r: y, c: x, ...extra });
+            if (t === "P") {
+                const dir = col === "w" ? -1 : 1, start = col === "w" ? 6 : 1;
+                if (inb(r + dir, c) && !b[r + dir][c]) {
+                    add(r + dir, c);
+                    if (r === start && !b[r + 2 * dir][c]) add(r + 2 * dir, c);
+                }
+                for (const dc of [-1, 1]) {
+                    if (!inb(r + dir, c + dc)) continue;
+                    const q = b[r + dir][c + dc];
+                    if (q && q[0] !== col) add(r + dir, c + dc);
+                    else if (s.ep && s.ep[0] === r + dir && s.ep[1] === c + dc) add(r + dir, c + dc, { ep: true });
+                }
+            } else if (t === "N" || t === "K") {
+                for (const [dr, dc] of (t === "N" ? KN : KG)) {
+                    const y = r + dr, x = c + dc;
+                    if (inb(y, x) && (!b[y][x] || b[y][x][0] !== col)) add(y, x);
+                }
+                if (t === "K") {
+                    const row = col === "w" ? 7 : 0, en = opp(col);
+                    if (r === row && c === 4 && !attacked(b, row, 4, en)) {
+                        if (s.cast[col + "K"] && !b[row][5] && !b[row][6] && !attacked(b, row, 5, en) && !attacked(b, row, 6, en))
+                            add(row, 6, { castle: "K" });
+                        if (s.cast[col + "Q"] && !b[row][1] && !b[row][2] && !b[row][3] && !attacked(b, row, 3, en) && !attacked(b, row, 2, en))
+                            add(row, 2, { castle: "Q" });
+                    }
+                }
+            } else {
+                const dirs = t === "R" ? ROOK : t === "B" ? BISH : KG;
+                for (const [dr, dc] of dirs) {
+                    let y = r + dr, x = c + dc;
+                    while (inb(y, x)) {
+                        if (b[y][x]) { if (b[y][x][0] !== col) add(y, x); break; }
+                        add(y, x); y += dr; x += dc;
+                    }
+                }
+            }
+            return out;
+        }
+
+        function make(s, fr, fc, m) {
+            const n = clone(s), p = n.b[fr][fc], col = p[0];
+            n.b[m.r][m.c] = p; n.b[fr][fc] = null;
+            if (m.ep) n.b[fr][m.c] = null;
+            if (m.castle) {
+                const [from, to] = m.castle === "K" ? [7, 5] : [0, 3];
+                n.b[fr][to] = n.b[fr][from]; n.b[fr][from] = null;
+            }
+            if (p[1] === "P" && (m.r === 0 || m.r === 7)) n.b[m.r][m.c] = col + "Q"; // auto-promote to queen
+            n.ep = p[1] === "P" && Math.abs(m.r - fr) === 2 ? [(fr + m.r) / 2, fc] : null;
+            if (p[1] === "K") { n.cast[col + "K"] = 0; n.cast[col + "Q"] = 0; }
+            for (const [y, x, k] of [[7, 0, "wQ"], [7, 7, "wK"], [0, 0, "bQ"], [0, 7, "bK"]])
+                if ((fr === y && fc === x) || (m.r === y && m.c === x)) n.cast[k] = 0;
+            n.turn = opp(col);
+            return n;
+        }
+
+        function legal(s, r, c) {
+            const col = s.b[r][c][0];
+            return pseudo(s, r, c).filter(m => !inCheck(make(s, r, c, m), col));
+        }
+        function hasMoves(s) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+                if (s.b[r][c] && s.b[r][c][0] === s.turn && legal(s, r, c).length) return true;
+            return false;
+        }
+
+        let S, sel, hints, last, mode = "ai", thinking = false;
+        const DEPTH = 3;
+
+        // ---- Computer (Black): minimax + alpha-beta ----
+        const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0 };
+
+        function evaluate(s) { // positive = good for Black
+            let v = 0;
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = s.b[r][c]; if (!p) continue;
+                const t = p[1], black = p[0] === "b";
+                let x = VAL[t];
+                if (t === "P" || t === "N" || t === "B") x += (7 - Math.abs(2 * c - 7) - Math.abs(2 * r - 7)) * 2;
+                if (t === "P") x += (black ? r - 1 : 6 - r) * 4;
+                v += black ? x : -x;
+            }
+            return v;
+        }
+
+        function allMoves(s) {
+            const out = [];
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                if (!s.b[r][c] || s.b[r][c][0] !== s.turn) continue;
+                for (const m of legal(s, r, c)) {
+                    const tgt = s.b[m.r][m.c];
+                    out.push({ fr: r, fc: c, m, score: tgt ? VAL[tgt[1]] : (m.ep ? 100 : 0) });
+                }
+            }
+            return out.sort((a, b) => b.score - a.score); // check captures first for better pruning
+        }
+
+        function search(s, d, alpha, beta) {
+            if (d === 0) return evaluate(s);
+            const ms = allMoves(s), maxing = s.turn === "b";
+            if (!ms.length) return inCheck(s, s.turn) ? (maxing ? -100000 - d : 100000 + d) : 0;
+            let best = maxing ? -Infinity : Infinity;
+            for (const x of ms) {
+                const v = search(make(s, x.fr, x.fc, x.m), d - 1, alpha, beta);
+                if (maxing) { best = Math.max(best, v); alpha = Math.max(alpha, best); }
+                else { best = Math.min(best, v); beta = Math.min(beta, best); }
+                if (alpha >= beta) break;
+            }
+            return best;
+        }
+
+        function aiMove() {
+            if (!thinking) return; // game was reset while the computer was thinking
+            const ms = allMoves(S);
+            let pick = null, top = -Infinity;
+            for (const x of ms) {
+                const v = search(make(S, x.fr, x.fc, x.m), DEPTH - 1, -Infinity, Infinity) + Math.random() * 3;
+                if (v > top) { top = v; pick = x; }
+            }
+            if (pick) { last = [pick.fr, pick.fc, pick.m.r, pick.m.c]; S = make(S, pick.fr, pick.fc, pick.m); }
+            thinking = false;
+            render();
+        }
+
+        function maybeAI() {
+            if (mode === "ai" && S.turn === "b" && hasMoves(S)) {
+                thinking = true;
+                $("status").textContent = "Computer is thinking...";
+                setTimeout(aiMove, 600 + Math.random() * 600); // 0.6 - 1.2 second delay
+            }
+        }
+
+        function setMode(m) {
+            mode = m;
+            $("m-ai").classList.toggle("on", m === "ai");
+            $("m-pvp").classList.toggle("on", m === "pvp");
+            newGame();
+        }
+
+        function newGame() { S = newState(); sel = null; hints = []; last = null; thinking = false; render(); }
+
+        function render() {
+            const el = $("board"); el.innerHTML = "";
+            const chk = inCheck(S, S.turn) ? findKing(S.b, S.turn) : null;
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const d = document.createElement("div"), p = S.b[r][c];
+                d.className = "sq " + ((r + c) % 2 ? "d" : "l");
+                if (last && ((last[0] === r && last[1] === c) || (last[2] === r && last[3] === c))) d.classList.add("last");
+                if (sel && sel[0] === r && sel[1] === c) d.classList.add("sel");
+                if (chk && chk[0] === r && chk[1] === c) d.classList.add("chk");
+                const h = hints.find(m => m.r === r && m.c === c);
+                if (h) { d.classList.add("hint"); if (p || h.ep) d.classList.add("cap"); }
+                if (p) { d.textContent = GLYPH[p[1]]; d.classList.add(p[0]); }
+                d.onclick = () => click(r, c);
+                el.appendChild(d);
+            }
+            const name = S.turn === "w" ? "White" : "Black", ok = hasMoves(S), ck = inCheck(S, S.turn);
+            $("status").textContent = !ok
+                ? (ck ? `Checkmate! ${opp(S.turn) === "w" ? "White" : "Black"} wins` : "Draw (stalemate)")
+                : (ck ? `Check! ${name} to move` : `${name} to move`);
+        }
+
+        function click(r, c) {
+            if (thinking || !hasMoves(S)) return;
+            if (mode === "ai" && S.turn === "b") return;
+            const m = hints.find(h => h.r === r && h.c === c);
+            let moved = false;
+            if (sel && m) {
+                last = [sel[0], sel[1], r, c];
+                S = make(S, sel[0], sel[1], m); sel = null; hints = []; moved = true;
+            } else if (S.b[r][c] && S.b[r][c][0] === S.turn) {
+                sel = [r, c]; hints = legal(S, r, c);
+            } else { sel = null; hints = []; }
+            render();
+            if (moved) maybeAI();
+        }
+
+        $("restart").onclick = newGame;
+        $("m-ai").onclick = () => setMode("ai");
+        $("m-pvp").onclick = () => setMode("pvp");
+        setMode("ai");
+    </script>
+</body>
+
+</html>
