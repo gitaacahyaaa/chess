@@ -1,63 +1,80 @@
-# ♟ Chess
+<div align="center">
 
-A simple chess game that runs in the browser, built with plain HTML, CSS, and JavaScript. No libraries, no build step.
+# ♟️ Chess
 
-**[▶ Play it live](https://chess-one-ruby.vercel.app)**
+### Think ahead. Make your move.
 
-## Features
+A browser chess game built with plain HTML, CSS and JavaScript. No libraries, no build step.
 
-- **Two modes:** play White against the computer, or 2 players on one device
-- **Computer opponent:** minimax search with alpha-beta pruning, 3 moves deep
-- **Full move validation:** every piece moves legally, and you can't leave your king in check
-- **Special moves:** castling, en passant, and automatic queen promotion
-- **Game states:** check, checkmate, and stalemate detection
-- **Helpful UI:** legal moves are highlighted, the last move is marked, and the king glows red when in check
-- **Responsive:** works on desktop and mobile
+**[▶ Play it live](https://chess-one-ruby.vercel.app/)**
 
-## How to play
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
+
+</div>
+
+## ✨ Features
+
+| | Feature | Details |
+|---|---|---|
+| 🤖 | **Vs computer** | Play White against a minimax opponent, 3 moves deep |
+| 👥 | **2 players** | Play together on one device |
+| ✅ | **Move validation** | Legal moves only; your king can't be left in check |
+| 🏰 | **Special moves** | Castling, en passant and automatic queen promotion |
+| 🚨 | **Game states** | Check, checkmate and stalemate detection |
+| 💡 | **Helpful UI** | Highlighted moves, last move marker and a red glow on a checked king |
+| 📱 | **Responsive** | Works on desktop and mobile |
+
+## 🎮 How to Play
 
 1. Click a piece to select it.
-2. Click one of the highlighted squares to move.
-3. White moves first. In *Vs computer* mode the computer plays Black.
+2. Click a highlighted square to move.
+3. White moves first. In vs computer mode, the computer plays Black.
 4. Press **New game** to restart, or switch modes at any time.
 
-## Run locally
-
-Clone the repository and open `index.html` in any modern browser. No installation needed.
+## 🚀 Run Locally
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
-# then open index.html in your browser
+git clone https://github.com/gitaacahyaaa/chess.git
+cd chess
 ```
 
-## How it works
+Then open `index.html` in any modern browser. No installation needed.
+
+## 🧠 How It Works
 
 | Part | Description |
-| --- | --- |
-| Board | 8×8 array of pieces such as `wP` (white pawn) or `bK` (black king) |
-| Move generation | Pseudo-legal moves per piece, then filtered so the mover's king is never attacked |
-| Computer | Minimax with alpha-beta pruning, material and position scoring, captures searched first |
-| Rendering | The board is redrawn from the game state after every move |
+|---|---|
+| **Board** | 8×8 array of pieces, such as `wP` (white pawn) or `bK` (black king) |
+| **Move generation** | Pseudo-legal moves, filtered so the mover's king is never attacked |
+| **Computer** | Minimax with alpha-beta pruning, material and position scoring, captures searched first |
+| **Rendering** | The board is redrawn from the game state after every move |
 
-The difficulty can be changed with the `DEPTH` constant in `index.html`. A higher value plays stronger but thinks longer.
+> [!TIP]
+> Change the `DEPTH` constant in `index.html` to set the difficulty. Higher values play stronger but think longer.
 
-## Project structure
+## 📁 Project Structure
 
-```
-.
-├── index.html   # the whole game (HTML, CSS, and JavaScript)
+```text
+chess/
+├── index.html   # The whole game
 └── README.md
 ```
 
-## Ideas for improvement
+## 🌱 Ideas for Improvement
 
-- Choose the promotion piece instead of always getting a queen
-- Move history and undo
-- Draw by repetition and the 50-move rule
-- Selectable difficulty levels
-- Sound effects
+- [ ] Choose the promotion piece
+- [ ] Move history and undo
+- [ ] Draw by repetition and the 50-move rule
+- [ ] Selectable difficulty levels
+- [ ] Sound effects
 
-## License
+## 📄 License
 
 MIT
+
+## 👩‍💻 Author
+
+**Ni Luh Gede Gita Cahya Narayani** · [@gitaacahyaaa](https://github.com/gitaacahyaaa)
